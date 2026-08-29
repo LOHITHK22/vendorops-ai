@@ -184,6 +184,16 @@ class ProcessingJob(Base):
     pipeline: Mapped[str] = mapped_column(String(100), nullable=False)
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="queued")
     error_message: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    next_run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lease_owner: Mapped[str | None] = mapped_column(String(100), index=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    execution_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    execution_metadata: Mapped[dict | None] = mapped_column(SQLAlchemyJSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -312,6 +322,13 @@ Index(
     UploadedFile.workspace_id,
     UploadedFile.created_at,
 )
+Index(
+    "idx_jobs_dispatch",
+    ProcessingJob.status,
+    ProcessingJob.next_run_at,
+    ProcessingJob.lease_expires_at,
+)
+Index("uq_records_job", ExtractedRecord.job_id, unique=True)
 Index(
     "idx_jobs_tenant_status",
     ProcessingJob.organization_id,
